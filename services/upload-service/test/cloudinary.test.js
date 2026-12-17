@@ -13,7 +13,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 
-describe('Cloudinary SDK & Vercel Deployment Configuration', () => {
+describe('Cloudinary SDK and worker container configuration', () => {
   it('throws a clear error when Cloudinary credentials are missing', () => {
     const prev = {
       cloud: process.env.CLOUDINARY_CLOUD_NAME,
@@ -111,22 +111,12 @@ describe('Cloudinary SDK & Vercel Deployment Configuration', () => {
     }
   });
 
-  it('exports Express app cleanly for Vercel Functions and defines valid vercel.json + Dockerfile.worker', async () => {
+  it('exports the upload Express app and includes separate API and worker Dockerfiles', async () => {
     assert.equal(typeof app, 'function');
 
-    const vercelRaw = await fs.readFile(path.join(PROJECT_ROOT, 'vercel.json'), 'utf8');
-    const vercelConfig = JSON.parse(vercelRaw);
-
-    assert.equal(vercelConfig.framework, 'express');
-    assert.ok(vercelConfig.daemons);
-    const workerDaemon = vercelConfig.daemons['csv-import-worker'];
-    assert.ok(workerDaemon);
-    assert.equal(workerDaemon.root, '.');
-    assert.equal(workerDaemon.entrypoint, 'Dockerfile.worker');
-    assert.equal(workerDaemon.instances.iad1, 1);
-    assert.equal(workerDaemon.resources.requests.memory, '1Gi');
-    assert.equal(workerDaemon.terminationGracePeriodSeconds, 60);
-
-    await fs.access(path.join(PROJECT_ROOT, workerDaemon.entrypoint));
+    const workerDockerfile = await fs.readFile(path.join(PROJECT_ROOT, 'Dockerfile.worker'), 'utf8');
+    const apiDockerfile = await fs.readFile(path.join(PROJECT_ROOT, 'Dockerfile'), 'utf8');
+    assert.match(workerDockerfile, /src\/workers\/import\.worker\.js/);
+    assert.match(apiDockerfile, /src\/server\.js/);
   });
 });

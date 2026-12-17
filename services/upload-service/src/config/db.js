@@ -15,8 +15,8 @@ export function getMongoUri() {
 }
 
 /**
- * Connects to MongoDB Atlas / MongoDB and caches the active connection promise
- * so warm Vercel Function invocations safely reuse a single Mongoose connection.
+ * Connects to MongoDB and caches the active connection promise so the API process
+ * reuses one Mongoose connection across requests.
  */
 export async function connectDB(uri = getMongoUri()) {
   if (!uri) {

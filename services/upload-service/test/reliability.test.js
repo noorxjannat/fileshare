@@ -4,9 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { connectRedis, createRedisConnection, disconnectRedis } from '../src/config/redis.js';
-import User from '../src/models/User.js';
 import ImportJob from '../src/models/ImportJob.js';
 import ImportedRecord from '../src/models/ImportedRecord.js';
 import { closeImportQueue, getImportQueue } from '../src/queues/import.queue.js';
@@ -15,7 +15,6 @@ import { createMockCloudinaryStorage } from './helpers/mockCloudinary.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = path.join(__dirname, 'fixtures');
-const TEST_RUN_ID = `phase5-${Date.now()}`;
 
 async function createPendingImportJob(userId, mockStorage, fixtureName) {
   const bytes = await fs.readFile(path.join(FIXTURES_DIR, fixtureName));
@@ -65,13 +64,9 @@ describe('Idempotency, Retry Handling & Worker Crash Recovery (Cloudinary)', () 
 
     await connectDB(mongoUri);
     await connectRedis(redisUrl);
-    await Promise.all([User.init(), ImportJob.init(), ImportedRecord.init()]);
+    await Promise.all([ImportJob.init(), ImportedRecord.init()]);
 
-    user = await User.create({
-      name: 'Reliability Tester',
-      email: `${TEST_RUN_ID}@example.com`,
-      password: 'StrongPassword123',
-    });
+    user = { _id: new mongoose.Types.ObjectId() }; // Identity is issued by auth-service in production.
   });
 
   after(async () => {
@@ -85,7 +80,6 @@ describe('Idempotency, Retry Handling & Worker Crash Recovery (Cloudinary)', () 
       await ImportedRecord.deleteMany({ user: user._id });
       await ImportJob.deleteMany({ user: user._id });
     }
-    await User.deleteMany({ email: { $regex: `^${TEST_RUN_ID}` } });
 
     await closeImportQueue();
     await disconnectRedis();

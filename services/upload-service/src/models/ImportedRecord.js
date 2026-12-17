@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { EMAIL_REGEX } from './User.js';
+import { EMAIL_REGEX } from '../utils/validation.js';
 
 const importedRecordSchema = new mongoose.Schema(
   {
