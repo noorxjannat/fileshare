@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import app from '../src/app.js';
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { connectRedis, createRedisConnection, disconnectRedis } from '../src/config/redis.js';
-import User from '../src/models/User.js';
+import { createTestPrincipal } from './helpers/authToken.js';
 import ImportJob from '../src/models/ImportJob.js';
 import ImportedRecord from '../src/models/ImportedRecord.js';
 import { closeImportQueue, getImportQueue } from '../src/queues/import.queue.js';
@@ -20,7 +20,6 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = path.join(__dirname, 'fixtures');
-const TEST_RUN_ID = `phase4-${Date.now()}`;
 
 function buildCsvFormData(content, filename) {
   const form = new FormData();
@@ -48,25 +47,8 @@ async function waitForJobTerminalState(baseUrl, token, jobId, timeoutMs = 10000)
   throw new Error(`Timed out waiting for job ${jobId} to reach terminal state.`);
 }
 
-async function registerAndLogin(baseUrl, suffix) {
-  const email = `${TEST_RUN_ID}-${suffix}@example.com`;
-  const password = 'StrongPassword123';
-
-  const reg = await fetch(`${baseUrl}/api/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: `Worker User ${suffix}`, email, password }),
-  });
-  assert.equal(reg.status, 201);
-
-  const login = await fetch(`${baseUrl}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
-  assert.equal(login.status, 200);
-  const body = await login.json();
-  return { token: body.token, userId: body.user.id };
+function registerAndLogin(_baseUrl, suffix) {
+  return createTestPrincipal(suffix);
 }
 
 function waitForStdoutMatch(child, regex, timeoutMs = 10000) {
@@ -107,7 +89,7 @@ describe('Background Worker & Streaming Cloudinary CSV Processing', () => {
   const createdJobIds = [];
 
   before(async () => {
-    process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret-for-phase-4';
+    if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) process.env.JWT_SECRET = 'test-jwt-secret-for-microservices-phase-4';
     process.env.MAX_FILE_SIZE_MB = '4';
     process.env.IMPORT_BATCH_SIZE = '5';
 
@@ -120,7 +102,7 @@ describe('Background Worker & Streaming Cloudinary CSV Processing', () => {
 
     await connectDB(mongoUri);
     await connectRedis(redisUrl);
-    await Promise.all([User.init(), ImportJob.init(), ImportedRecord.init()]);
+    await Promise.all([ImportJob.init(), ImportedRecord.init()]);
 
     server = await new Promise((resolve) => {
       const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -152,7 +134,6 @@ describe('Background Worker & Streaming Cloudinary CSV Processing', () => {
       await ImportedRecord.deleteMany({ user: user.userId });
       await ImportJob.deleteMany({ user: user.userId });
     }
-    await User.deleteMany({ email: { $regex: `^${TEST_RUN_ID}` } });
 
     if (server) {
       await new Promise((resolve) => server.close(resolve));

@@ -15,8 +15,7 @@ const ALLOWED_CSV_MIME_TYPES = new Set([
   'text/plain',
 ]);
 
-// Safe 4 MB default stays below Vercel Functions' 4.5 MB request body limit
-// while leaving headroom for multipart form headers.
+// Bound in-memory multipart buffering to keep upload API memory use predictable.
 const DEFAULT_MAX_FILE_SIZE_MB = 4;
 
 function getMaxFileSizeBytes() {

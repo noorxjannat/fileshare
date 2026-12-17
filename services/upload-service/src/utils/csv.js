@@ -1,5 +1,5 @@
 import { parse } from 'csv-parse';
-import { EMAIL_REGEX } from '../models/User.js';
+import { EMAIL_REGEX } from './validation.js';
 
 const REQUIRED_COLUMNS = ['name', 'email'];
 const DEFAULT_BATCH_SIZE = 100;

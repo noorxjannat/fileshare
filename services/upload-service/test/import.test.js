@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import app from '../src/app.js';
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { connectRedis, disconnectRedis } from '../src/config/redis.js';
-import User from '../src/models/User.js';
+import { createTestPrincipal } from './helpers/authToken.js';
 import ImportJob from '../src/models/ImportJob.js';
 import { closeImportQueue, getImportQueue } from '../src/queues/import.queue.js';
 import { createImportJob } from '../src/services/import.service.js';
@@ -18,27 +18,9 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SAMPLE_CSV_PATH = path.join(__dirname, 'fixtures', 'sample.csv');
-const TEST_RUN_ID = `phase3-${Date.now()}`;
 
-async function registerAndLogin(baseUrl, suffix) {
-  const email = `${TEST_RUN_ID}-${suffix}@example.com`;
-  const password = 'StrongPassword123';
-
-  const reg = await fetch(`${baseUrl}/api/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: `User ${suffix}`, email, password }),
-  });
-  assert.equal(reg.status, 201);
-
-  const login = await fetch(`${baseUrl}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
-  assert.equal(login.status, 200);
-  const body = await login.json();
-  return { token: body.token, userId: body.user.id };
+function registerAndLogin(_baseUrl, suffix) {
+  return createTestPrincipal(suffix);
 }
 
 function buildCsvFormData(content, filename = 'sample.csv', mimeType = 'text/csv', field = 'file') {
@@ -59,7 +41,7 @@ describe('Import Job Model, Cloudinary CSV Upload API & BullMQ Queue', () => {
   const createdJobIds = [];
 
   before(async () => {
-    process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret-for-phase-3';
+    if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) process.env.JWT_SECRET = 'test-jwt-secret-for-microservices-phase-3';
     process.env.MAX_FILE_SIZE_MB = '4';
 
     mockCloudinary = createMockCloudinaryStorage();
@@ -71,7 +53,7 @@ describe('Import Job Model, Cloudinary CSV Upload API & BullMQ Queue', () => {
 
     await connectDB(mongoUri);
     await connectRedis(redisUrl);
-    await Promise.all([User.init(), ImportJob.init()]);
+    await ImportJob.init();
 
     sampleCsvBytes = await fs.readFile(SAMPLE_CSV_PATH);
 
@@ -95,7 +77,6 @@ describe('Import Job Model, Cloudinary CSV Upload API & BullMQ Queue', () => {
     }
 
     await ImportJob.deleteMany({ user: { $in: [userA?.userId, userB?.userId].filter(Boolean) } });
-    await User.deleteMany({ email: { $regex: `^${TEST_RUN_ID}` } });
 
     if (server) {
       await new Promise((resolve) => server.close(resolve));
@@ -201,7 +182,7 @@ describe('Import Job Model, Cloudinary CSV Upload API & BullMQ Queue', () => {
     assert.equal(mockCloudinary.assets.size, beforeCount);
   });
 
-  it('rejects oversized file (> 4 MB Vercel-safe limit) with 413 Payload Too Large', async () => {
+  it('rejects oversized file (> 4 MB upload limit) with 413 Payload Too Large', async () => {
     const oversized = Buffer.alloc(4 * 1024 * 1024 + 1024, 'a');
     const res = await fetch(`${baseUrl}/api/imports`, {
       method: 'POST',
