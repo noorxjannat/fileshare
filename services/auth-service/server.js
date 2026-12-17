@@ -1,35 +1,42 @@
-import app from "./src/app.js";
-import connectDB from "./src/config/database.js";
-import { checkRedis, redis } from "./src/config/redis.js";
-import config from "./src/config/config.js";
+import app from './src/app.js';
+import { connectDB, disconnectDB } from './src/config/database.js';
+import { checkRedis, redis } from './src/config/redis.js';
+import config from './src/config/config.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-async function startServer() {
-    try {
-        await connectDB();
-        try {
-            await checkRedis();
-            console.log("Connected to Redis");
-        } catch (error) {
-            console.error("Redis is not ready. Health check will report degraded status; rate-limited and token-security routes will fail closed.", error.message);
-        }
+export async function startServer() {
+  await connectDB();
+  await checkRedis();
+  console.log('[Auth] Redis connected');
 
-        const server = app.listen(config.PORT, () => {
-            console.log(`Server is running on port ${config.PORT}`);
-        });
+  const server = app.listen(config.PORT, () => {
+    console.log(`[Auth] Listening on port ${config.PORT}`);
+  });
 
-        const shutdown = async (signal) => {
-            console.log(`${signal} received. Shutting down...`);
-            server.close(async () => {
-                await redis.quit().catch(() => redis.disconnect());
-                process.exit(0);
-            });
-        };
-        process.on("SIGINT", () => shutdown("SIGINT"));
-        process.on("SIGTERM", () => shutdown("SIGTERM"));
-    } catch (error) {
-        console.error("Server startup failed:", error);
-        process.exit(1);
-    }
+  let shuttingDown = false;
+  const shutdown = (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[Auth] ${signal} received; shutting down`);
+    server.close(async () => {
+      await Promise.allSettled([
+        redis.quit().catch(() => redis.disconnect()),
+        disconnectDB(),
+      ]);
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  return server;
 }
 
-startServer();
+const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMainModule) {
+  startServer().catch((error) => {
+    console.error('[Auth] Startup failed:', error.message);
+    process.exit(1);
+  });
+}

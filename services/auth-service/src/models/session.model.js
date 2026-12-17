@@ -1,34 +1,27 @@
-import mongoose, { model } from "mongoose";
+import mongoose from 'mongoose';
 
-
-
-const sessionSchema = new mongoose.Schema({
+const sessionSchema = new mongoose.Schema(
+  {
     user: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "users",
-        required: [ true, "User is required" ]
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'User is required.'],
+      index: true,
     },
     refreshTokenHash: {
-        type: String,
-        required: [ true, "Refresh token hash is required" ]
+      type: String,
+      required: [true, 'Refresh token hash is required.'],
+      unique: true,
     },
-    ip: {
-        type: String,
-        required: [ true, "IP address is required" ]
-    },
-    userAgent: {
-        type: String,
-        required: [ true, "User agent is required" ]
-    },
-    revoked: {
-        type: Boolean,
-        default: false
-    }
-}, {
-    timestamps: true
-})
+    ip: { type: String, required: true },
+    userAgent: { type: String, required: true },
+    revoked: { type: Boolean, default: false, index: true },
+  },
+  { timestamps: true, collection: 'sessions' }
+);
 
-const sessionModel = mongoose.model("sessions", sessionSchema)
+sessionSchema.index({ user: 1, revoked: 1 });
 
+const Session = mongoose.models.Session || mongoose.model('Session', sessionSchema, 'sessions');
 
-export default sessionModel
+export default Session;

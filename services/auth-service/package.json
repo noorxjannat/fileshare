@@ -1,24 +1,25 @@
 {
-  "name": "yt-auth",
+  "name": "platform-auth-service",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
   "type": "module",
+  "engines": { "node": ">=20.0.0" },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "npx nodemon server.js"
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "migrate:users": "node scripts/migrate-users.js",
+    "migrate:upload-data": "node scripts/import-upload-data.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "dependencies": {
+    "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
-    "dotenv": "^17.3.1",
+    "dotenv": "^16.5.0",
     "express": "^5.2.1",
-    "ioredis": "^6.0.0",
+    "ioredis": "^5.6.1",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.2.4",
+    "mongoose": "^9.13.5",
     "morgan": "^1.10.1",
     "nodemailer": "^8.0.11"
   }

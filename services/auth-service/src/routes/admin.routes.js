@@ -1,9 +1,8 @@
-import { Router } from "express";
-import { authenticate } from "../middlewares/auth.middleware.js";
-import { authorize } from "../middlewares/role.middleware.js";
-import { getAllUsers } from "../controllers/admin.controller.js";
+import { Router } from 'express';
+import { getAllUsers } from '../controllers/admin.controller.js';
+import { authenticate } from '../middlewares/auth.middleware.js';
+import { authorize } from '../middlewares/role.middleware.js';
 
-const adminRouter = Router();
-adminRouter.use(authenticate, authorize("admin"));
-adminRouter.get("/users", getAllUsers);
-export default adminRouter;
+const router = Router();
+router.get('/users', authenticate, authorize('admin'), getAllUsers);
+export default router;

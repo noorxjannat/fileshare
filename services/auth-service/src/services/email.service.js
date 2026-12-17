@@ -1,21 +1,30 @@
 import nodemailer from 'nodemailer';
-import dotenv from 'dotenv';
-dotenv.config();
+import config from '../config/config.js';
 
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-});
+let transporter;
 
-export const sendEmail = async ({ to, subject, text, html }) => {
-  return transporter.sendMail({
-    from: `VH AUTH <${process.env.SMTP_USER}>`,
+function getTransporter() {
+  if (!config.SMTP_HOST || !config.SMTP_USER || !config.SMTP_PASS) {
+    throw new Error('SMTP_HOST, SMTP_USER and SMTP_PASS must be configured to send email.');
+  }
+
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      host: config.SMTP_HOST,
+      port: config.SMTP_PORT,
+      secure: config.SMTP_SECURE,
+      auth: { user: config.SMTP_USER, pass: config.SMTP_PASS },
+    });
+  }
+  return transporter;
+}
+
+export async function sendEmail({ to, subject, text, html }) {
+  return getTransporter().sendMail({
+    from: config.SMTP_FROM || config.SMTP_USER,
     to,
     subject,
     text,
     html,
   });
-};
+}
